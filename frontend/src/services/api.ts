@@ -9,7 +9,7 @@ let accessToken: string | null = null;
 let refreshing: Promise<TokenResponse | null> | null = null;
 const listeners = new Set<(t: TokenResponse | null) => void>();
 
-export const api = axios.create({ baseURL: '/api/v1', withCredentials: true, timeout: 30000 });
+export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api/v1', withCredentials: true, timeout: 30000 });
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
@@ -24,8 +24,8 @@ export function onSessionChange(fn: (t: TokenResponse | null) => void) {
 
 export async function refreshSession(): Promise<TokenResponse | null> {
   if (!refreshing) {
-    refreshing = axios
-      .post<TokenResponse>('/api/v1/auth/refresh', null, { withCredentials: true })
+    refreshing = api
+      .post<TokenResponse>('/auth/refresh', null, { withCredentials: true })
       .then((r) => {
         setAccessToken(r.data.accessToken);
         listeners.forEach((l) => l(r.data));
