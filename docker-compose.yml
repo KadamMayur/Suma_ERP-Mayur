@@ -25,7 +25,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      SUMA_DB_URL: jdbc:postgresql://postgres:5432/suma
+      SUMA_DB_URL: ${SUMA_DB_URL:-jdbc:postgresql://postgres:5432/suma}
+      SUMA_DB_MIGRATION_URL: ${SUMA_DB_MIGRATION_URL:-jdbc:postgresql://postgres:5432/suma}
       SUMA_DB_USER: ${SUMA_DB_USER:-suma}
       SUMA_DB_PASSWORD: ${SUMA_DB_PASSWORD}
       SUMA_JWT_SECRET: ${SUMA_JWT_SECRET:?set SUMA_JWT_SECRET in .env}

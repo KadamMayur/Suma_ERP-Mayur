@@ -19,6 +19,7 @@ import { api, errorMessage } from '@/services/api';
 import { date, titleCase } from '@/utils/format';
 import type { Category, Project } from '@/types/api';
 import { ProjectDialog } from './ProjectsPage';
+import { ProjectBudget } from './ProjectBudget';
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
@@ -140,6 +141,7 @@ export default function ProjectDetailPage() {
           </CardContent>
         </Card>
       </div>
+      <ProjectBudget projectId={p.id} />
       {edit && <ProjectDialog project={p} onClose={(c) => { setEdit(false); if (c) reload(); }} />}
       <Dialog open={addMember} onOpenChange={setAddMember} title="Allocate a person" footer={<><Button variant="outline" onClick={() => setAddMember(false)}>Cancel</Button><Button disabled={!member.userId} onClick={saveMember}>Save</Button></>}>
         <div className="grid gap-3 sm:grid-cols-2">

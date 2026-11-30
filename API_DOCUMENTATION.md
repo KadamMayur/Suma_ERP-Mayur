@@ -55,6 +55,10 @@ Base path: `/api/v1`. Interactive documentation: `/swagger-ui.html` (OpenAPI JSO
 | PUT | `/api/v1/projects/{id}/members` | `PROJECT_WRITE` |  |
 | DELETE | `/api/v1/projects/{id}/members/{userId}` | `PROJECT_WRITE` |  |
 | PATCH | `/api/v1/projects/{id}/status` | `PROJECT_WRITE` |  |
+| GET | `/api/v1/projects/{id}/budget` | `PROJECT_READ` | Latest budget dashboard, category totals, line items and latest 20 uploads |
+| POST | `/api/v1/projects/{id}/budget` | `PROJECT_WRITE` | Multipart form with `file` (.csv/.xlsx) and optional `currency` (INR by default) |
+
+Budget files require `item`, `quantity`, and `unit_cost` columns; `category` is optional. Each line amount is quantity × unit cost, rounded to two decimal places. Files can contain up to 5,000 line items. Supported currency codes are INR, USD, EUR, GBP, AUD, CAD, JPY and SGD.
 
 ## Users, roles and shifts
 
@@ -92,7 +96,7 @@ Base path: `/api/v1`. Interactive documentation: `/swagger-ui.html` (OpenAPI JSO
 
 | Method | Path | Access | Description |
 |---|---|---|---|
-| GET | `/api/v1/tickets` | `TICKET_READ` |  |
+| GET | `/api/v1/tickets` | `TICKET_READ` | Search `q` matches ticket number, title, external ID, description, reporter, status, priority, source, and imported/custom field names and values |
 | POST | `/api/v1/tickets` | `TICKET_CREATE` |  |
 | GET | `/api/v1/tickets/{id}` | `TICKET_READ` |  |
 | PUT | `/api/v1/tickets/{id}` | `TICKET_UPDATE` |  |
@@ -102,6 +106,10 @@ Base path: `/api/v1`. Interactive documentation: `/swagger-ui.html` (OpenAPI JSO
 | POST | `/api/v1/tickets/{id}/comments` | `TICKET_UPDATE` |  |
 | POST | `/api/v1/tickets/{id}/escalate` | `TICKET_ESCALATE` |  |
 | POST | `/api/v1/tickets/{id}/status` | `TICKET_UPDATE` |  |
+| POST | `/api/v1/tickets/import-log-sheet` | `TICKET_CREATE` + `TICKET_UPDATE` | Multipart form with `file` (.csv/.xlsx), optional `defaultProjectId` and optional Excel `sheetName`; headers are detected from the first non-empty row of the selected worksheet and remaining columns are retained as ticket details |
+| POST | `/api/v1/tickets/import-log-sheet/sheets` | `TICKET_CREATE` + `TICKET_UPDATE` | Multipart form with `.xlsx` `file`; returns worksheet names for choosing the sheet to import |
+
+Log sheet imports are atomic and allow up to 5,000 rows and 200 columns. Common ticket, project, title, status and priority headers are detected automatically; select a default project when project values are missing or unrecognized. Rows without a ticket number are skipped when the file has a recognized ticket-number column. A matching ticket number updates the ticket; repeated numbers in one file update the same ticket in row order. Otherwise a new ticket is created, with the supplied number stored as its searchable external reference. Original status and priority text, unrecognized reporter email values, and other unmapped columns are retained in ticket custom details.
 
 ## SLA
 

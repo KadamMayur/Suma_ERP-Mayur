@@ -43,6 +43,10 @@ export async function refreshSession(): Promise<TokenResponse | null> {
   return refreshing;
 }
 
+export function isTimeoutError(e: unknown): boolean {
+  return axios.isAxiosError(e) && (e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT');
+}
+
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (accessToken) config.headers.set('Authorization', `Bearer ${accessToken}`);
   return config;
@@ -73,6 +77,13 @@ export function errorMessage(e: unknown, fallback = 'Something went wrong. Try a
   }
   if (data?.message) return data.message;
   if (ax?.code === 'ERR_NETWORK') return 'The server could not be reached. Check your connection.';
+  if (isTimeoutError(e)) return 'The request timed out. Please try again.';
+  if (ax?.response) {
+    const statusText = ax.response.statusText ? ` ${ax.response.statusText}` : '';
+    return `Request failed with HTTP ${ax.response.status}${statusText}.`;
+  }
+  if (ax?.message) return ax.message;
+  if (e instanceof Error && e.message) return e.message;
   return fallback;
 }
 

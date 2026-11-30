@@ -41,7 +41,7 @@ export interface SlaInfo {
 }
 
 export interface TicketSummary {
-  id: string; ticketNumber: string; title: string; status: TicketStatus; priority: Priority; projectId: string; projectName?: string;
+  id: string; ticketNumber: string; externalId?: string; title: string; status: TicketStatus; priority: Priority; projectId: string; projectName?: string;
   clientId: string; clientName?: string; assigneeId?: string; assigneeName?: string; teamId?: string; teamName?: string; categoryName?: string;
   source: string; escalationLevel: number; createdAt: string; updatedAt: string; ageHours: number; sla: SlaInfo;
 }

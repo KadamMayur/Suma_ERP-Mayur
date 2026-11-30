@@ -33,7 +33,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const pages = visibleNav(user).flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))
       .filter((i) => !term || i.label.toLowerCase().includes(term))
       .map<Item>((i) => ({ key: i.to, label: i.label, hint: i.group, icon: <i.icon className="h-4 w-4" />, go: () => navigate(i.to) }));
-    const t = tickets.map<Item>((x) => ({ key: x.id, label: x.title, hint: x.ticketNumber, icon: <Ticket className="h-4 w-4" />, go: () => navigate(`/tickets/${x.id}`) }));
+    const t = tickets.map<Item>((x) => ({ key: x.id, label: x.title, hint: x.externalId ? `${x.ticketNumber} · ${x.externalId}` : x.ticketNumber, icon: <Ticket className="h-4 w-4" />, go: () => navigate(`/tickets/${x.id}`) }));
     return [...pages, ...t];
   }, [user, q, tickets, navigate]);
 

@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Ticket as TicketIcon } from 'lucide-react';
 import { CustomFieldInputs, missingRequired, useCustomFields } from './customFields';
 import { CardGrid, FilterBar, GridCard, HeroBanner, SearchField, SegmentedControl } from '@/components/layout';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -47,6 +47,56 @@ function SlaBar({ t, compact }: { t: TicketSummary; compact?: boolean }) {
   );
 }
 
+function TicketDetailsPanel({ detail, loading, error, onRetry }: {
+  detail?: TicketDetail;
+  loading: boolean;
+  error?: string;
+  onRetry: () => void;
+}) {
+  if (loading) return <p className="p-3 text-sm text-muted-foreground">Loading ticket fields...</p>;
+  if (error) return <div className="flex items-center gap-3 p-3"><ErrorState message={error} /><Button size="sm" variant="outline" onClick={onRetry}>Retry</Button></div>;
+  if (!detail) return null;
+  const { summary } = detail;
+  const fields: [string, unknown][] = [
+    ['External ticket ID', detail.externalId ?? summary.externalId],
+    ['External system', detail.externalSystem],
+    ['Source', summary.source],
+    ['Client', summary.clientName],
+    ['Project', summary.projectName],
+    ['Team', summary.teamName],
+    ['Category', summary.categoryName],
+    ['Reporter', detail.reporterName],
+    ['Reporter email', detail.reporterEmail],
+    ['Created at', summary.createdAt],
+    ['Updated at', summary.updatedAt],
+    ['Resolved at', detail.resolvedAt],
+    ['Closed at', detail.closedAt],
+    ['Reopened count', detail.reopenedCount],
+  ];
+  return (
+    <div className="grid gap-x-6 gap-y-3 rounded-xl bg-muted/40 p-4 sm:grid-cols-2">
+      {detail.description && (
+        <div className="sm:col-span-2">
+          <p className="text-xs font-medium text-muted-foreground">Description</p>
+          <p className="whitespace-pre-wrap break-words text-sm">{detail.description}</p>
+        </div>
+      )}
+      {fields.map(([label, value]) => (
+        <div key={label}>
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
+          <p className="break-words text-sm">{value == null || value === '' ? '—' : String(value)}</p>
+        </div>
+      ))}
+      {Object.entries(detail.customFields ?? {}).map(([label, value]) => (
+        <div key={label}>
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
+          <p className="whitespace-pre-wrap break-words text-sm">{value == null ? '—' : String(value)}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const STRIPE: Record<string, string> = { CRITICAL: 'bg-breach', HIGH: 'bg-[#F27A3D]', MEDIUM: 'bg-warn', LOW: 'bg-ok' };
 const OPEN = ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'PENDING', 'REOPENED'];
 const VIEWS = [
@@ -63,9 +113,14 @@ export default function TicketsPage() {
   const [page, setPage] = useState(0);
   const [priority, setPriority] = useState('');
   const [projectId, setProjectId] = useState(sp.get('projectId') ?? '');
-  const [sort, setSort] = useState('newest');
+  const [sort, setSort] = useState(sp.get('sort') ?? 'newest');
   const [creating, setCreating] = useState(false);
   const [layout, setLayout] = useState<'list' | 'cards'>('list');
+  const [expandedTickets, setExpandedTickets] = useState<Record<string, boolean>>({});
+  const [ticketDetails, setTicketDetails] = useState<Record<string, TicketDetail>>({});
+  const [loadingDetails, setLoadingDetails] = useState<Record<string, boolean>>({});
+  const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
+  const detailRequests = useRef(new Set<string>());
   const counts = useTicketCounts();
   useEffect(() => { const h = setTimeout(() => setDebounced(q), 300); return () => clearTimeout(h); }, [q]);
   useEffect(() => setPage(0), [view, debounced, priority, projectId]);
@@ -81,9 +136,30 @@ export default function TicketsPage() {
   }, [view, page, sort, debounced, priority, projectId]);
   const { data, error, loading, reload } = useApi<Page<TicketSummary>>('/tickets', params, { interval: 60_000 });
 
+  const loadTicketDetails = async (ticketId: string) => {
+    if (ticketDetails[ticketId] || detailRequests.current.has(ticketId)) return;
+    detailRequests.current.add(ticketId);
+    setLoadingDetails((current) => ({ ...current, [ticketId]: true }));
+    setDetailErrors((current) => ({ ...current, [ticketId]: '' }));
+    try {
+      const response = await api.get<TicketDetail>(`/tickets/${ticketId}`);
+      setTicketDetails((current) => ({ ...current, [ticketId]: response.data }));
+    } catch (e) {
+      setDetailErrors((current) => ({ ...current, [ticketId]: errorMessage(e) }));
+    } finally {
+      detailRequests.current.delete(ticketId);
+      setLoadingDetails((current) => ({ ...current, [ticketId]: false }));
+    }
+  };
+  const toggleTicketDetails = (ticketId: string) => {
+    const isExpanded = Boolean(expandedTickets[ticketId]);
+    setExpandedTickets((current) => ({ ...current, [ticketId]: !isExpanded }));
+    if (!isExpanded) void loadTicketDetails(ticketId);
+  };
+
   return (
     <>
-      <PageHeader title="Tickets" description="Every ticket you can work on, with its SLA clock."
+      <PageHeader title="Tickets" description="Open work by default; choose All to include resolved and closed tickets."
         actions={<Can permission="TICKET_CREATE"><Button onClick={() => setCreating(true)}><Plus /> New ticket</Button></Can>} />
       <HeroBanner icon={TicketIcon} title="Service queue" subtitle="Live counts across your projects"
         metrics={[{ label: 'Open', value: counts.open }, { label: 'Unassigned', value: counts.unassigned }, { label: 'Overdue', value: counts.overdue }, { label: 'SLA breached', value: counts.breached }]} />
@@ -94,7 +170,7 @@ export default function TicketsPage() {
         ))}
       </div>
       <FilterBar right={<SegmentedControl label="Layout" value={layout} onChange={setLayout} options={[{ value: 'list', label: 'List' }, { value: 'cards', label: 'Cards' }]} />}>
-        <SearchField label="Search tickets" placeholder="Search number or title…" value={q} onChange={setQ} />
+        <SearchField label="Search tickets" placeholder="Search number, requester, or imported columns…" value={q} onChange={setQ} />
         {lk.projects.length > 0 && <NativeSelect aria-label="Project" className="w-44 rounded-full" value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">All projects</option>{lk.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NativeSelect>}
         <NativeSelect aria-label="Priority" className="w-36 rounded-full" value={priority} onChange={(e) => setPriority(e.target.value)}>
           <option value="">Any priority</option>{['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((p) => <option key={p} value={p}>{p.charAt(0) + p.slice(1).toLowerCase()}</option>)}
@@ -119,6 +195,10 @@ export default function TicketsPage() {
                     <span className="flex items-center gap-2 text-sm">{t.assigneeName ? <><Avatar name={t.assigneeName} className="h-7 w-7 text-[9px]" />{t.assigneeName}</> : <span className="text-muted-foreground">Unassigned</span>}</span>
                     <PriorityTag priority={t.priority} />
                   </div>
+                  <Button size="sm" variant="outline" className="mt-4 self-start" aria-expanded={Boolean(expandedTickets[t.id])}
+                    onClick={() => toggleTicketDetails(t.id)}>{expandedTickets[t.id] ? 'Hide fields' : 'Show all fields'}</Button>
+                  {expandedTickets[t.id] && <TicketDetailsPanel detail={ticketDetails[t.id]} loading={Boolean(loadingDetails[t.id])}
+                    error={detailErrors[t.id]} onRetry={() => { void loadTicketDetails(t.id); }} />}
                 </GridCard>
               ))}
             </CardGrid>
@@ -127,22 +207,34 @@ export default function TicketsPage() {
         ) : (
           <Card className="pt-2">
             <Table>
-              <THead><TR><TH>Ticket</TH><TH>Priority</TH><TH>Status</TH><TH className="min-w-[180px]">SLA</TH><TH>Assignee</TH><TH>Project</TH><TH>Age</TH></TR></THead>
+              <THead><TR><TH>Ticket</TH><TH>Priority</TH><TH>Status</TH><TH className="min-w-[180px]">SLA</TH><TH>Assignee</TH><TH>Project</TH><TH>Age</TH><TH>Fields</TH></TR></THead>
               <TBody>
                 {data.content.map((t) => (
-                  <TR key={t.id}>
-                    <TD className="relative max-w-[28rem] pl-5">
-                      <span className={`absolute inset-y-2 left-1.5 w-1 rounded-full ${STRIPE[t.priority]}`} aria-hidden />
-                      <Link to={`/tickets/${t.id}`} className="font-semibold hover:text-primary">{t.title}</Link>
-                      <p className="num text-xs text-muted-foreground">{t.ticketNumber}{t.categoryName ? ` · ${t.categoryName}` : ''}{t.escalationLevel > 0 ? ` · escalated L${t.escalationLevel}` : ''}</p>
-                    </TD>
-                    <TD><PriorityTag priority={t.priority} /></TD>
-                    <TD><StatusBadge status={t.status} /></TD>
-                    <TD><SlaBadge sla={t.sla} /><SlaBar t={t} compact /></TD>
-                    <TD className="text-sm">{t.assigneeName ? <span className="flex items-center gap-2"><Avatar name={t.assigneeName} className="h-7 w-7 text-[9px]" />{t.assigneeName}</span> : <span className="text-muted-foreground">Unassigned</span>}</TD>
-                    <TD className="text-xs text-muted-foreground">{t.projectName}<br />{t.clientName}</TD>
-                    <TD className="num whitespace-nowrap text-xs text-muted-foreground" title={t.createdAt}>{relative(t.createdAt)}</TD>
-                  </TR>
+                  <Fragment key={t.id}>
+                    <TR>
+                      <TD className="relative max-w-[28rem] pl-5">
+                        <span className={`absolute inset-y-2 left-1.5 w-1 rounded-full ${STRIPE[t.priority]}`} aria-hidden />
+                        <Link to={`/tickets/${t.id}`} className="font-semibold hover:text-primary">{t.title}</Link>
+                        <p className="num text-xs text-muted-foreground">{t.ticketNumber}{t.categoryName ? ` · ${t.categoryName}` : ''}{t.escalationLevel > 0 ? ` · escalated L${t.escalationLevel}` : ''}</p>
+                      </TD>
+                      <TD><PriorityTag priority={t.priority} /></TD>
+                      <TD><StatusBadge status={t.status} /></TD>
+                      <TD><SlaBadge sla={t.sla} /><SlaBar t={t} compact /></TD>
+                      <TD className="text-sm">{t.assigneeName ? <span className="flex items-center gap-2"><Avatar name={t.assigneeName} className="h-7 w-7 text-[9px]" />{t.assigneeName}</span> : <span className="text-muted-foreground">Unassigned</span>}</TD>
+                      <TD className="text-xs text-muted-foreground">{t.projectName}<br />{t.clientName}</TD>
+                      <TD className="num whitespace-nowrap text-xs text-muted-foreground" title={t.createdAt}>{relative(t.createdAt)}</TD>
+                      <TD><Button size="sm" variant="outline" aria-expanded={Boolean(expandedTickets[t.id])}
+                        onClick={() => toggleTicketDetails(t.id)}>{expandedTickets[t.id] ? 'Hide' : 'Show'}</Button></TD>
+                    </TR>
+                    {expandedTickets[t.id] && (
+                      <TR>
+                        <TD colSpan={8}>
+                          <TicketDetailsPanel detail={ticketDetails[t.id]} loading={Boolean(loadingDetails[t.id])}
+                            error={detailErrors[t.id]} onRetry={() => { void loadTicketDetails(t.id); }} />
+                        </TD>
+                      </TR>
+                    )}
+                  </Fragment>
                 ))}
               </TBody>
             </Table>

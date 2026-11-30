@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { BarChart3, BookOpen, Building2, CalendarClock, FolderKanban, Gauge, Plug, Settings, ShieldCheck, ScrollText, Ticket, Timer, Users, Workflow, Bell, UsersRound } from 'lucide-react';
+import { BarChart3, BookOpen, Building2, CalendarClock, FolderKanban, Gauge, Plug, Settings, ShieldCheck, ScrollText, Ticket, Timer, Users, Workflow, Bell, UsersRound, Upload } from 'lucide-react';
 import type { Me } from '@/types/api';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; visible: (u: Me) => boolean }
@@ -13,6 +13,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/dashboard', label: 'Dashboard', icon: Gauge, visible: (u) => has(u, 'DASHBOARD_VIEW') },
       { to: '/tickets', label: 'Tickets', icon: Ticket, visible: (u) => has(u, 'TICKET_READ') },
+      { to: '/ticket-log-import', label: 'Import ticket log', icon: Upload, visible: (u) => has(u, 'TICKET_CREATE') && has(u, 'TICKET_UPDATE') },
       { to: '/knowledge', label: 'Knowledge base', icon: BookOpen, visible: (u) => has(u, 'KB_READ') },
       { to: '/notifications', label: 'Notifications', icon: Bell, visible: () => true },
     ],

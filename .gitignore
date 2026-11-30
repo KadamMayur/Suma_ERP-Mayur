@@ -18,3 +18,5 @@ e2e/playwright-report/
 backend/uploads/
 *.log
 e2e/test-results/
+.neon
+node_modules/

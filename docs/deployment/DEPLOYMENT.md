@@ -4,7 +4,8 @@
 
 | Variable | Purpose | Default (dev) |
 |---|---|---|
-| `SUMA_DB_URL` / `SUMA_DB_USER` / `SUMA_DB_PASSWORD` | PostgreSQL connection | `jdbc:postgresql://localhost:5432/suma`, `suma`, `suma` |
+| `SUMA_DB_URL` / `SUMA_DB_USER` / `SUMA_DB_PASSWORD` | PostgreSQL application connection | `jdbc:postgresql://localhost:5432/suma`, `suma`, `suma` |
+| `SUMA_DB_MIGRATION_URL` | Direct PostgreSQL URL used by Flyway; use Neon `DATABASE_URL_UNPOOLED` here | Falls back to `SUMA_DB_URL` |
 | `SUMA_JWT_SECRET` | HMAC key for access tokens, **≥ 32 bytes, required in production** | insecure dev value |
 | `SUMA_ACCESS_TTL_MINUTES` / `SUMA_REFRESH_TTL_HOURS` | Access token and session lifetime | 15 / 14 |
 | `SUMA_ENCRYPTION_KEY` | Key for integration credentials (AES-256-GCM). Rotating it makes stored credentials unreadable. | dev value |
@@ -23,6 +24,7 @@
 ## Production checklist
 
 1. Generate fresh `SUMA_JWT_SECRET` and `SUMA_ENCRYPTION_KEY`; keep them in a secret manager, not in the image.
+   For Neon, use its pooled connection as `SUMA_DB_URL` and its direct/unpooled connection as `SUMA_DB_MIGRATION_URL`. Convert each to JDBC form (`jdbc:postgresql://...`) and set the matching `SUMA_DB_USER` and `SUMA_DB_PASSWORD`.
 2. Set `SUMA_ADMIN_PASSWORD`, sign in, change it again from Profile.
 3. Serve over HTTPS and set `SUMA_COOKIE_SECURE=true`.
 4. Configure `SUMA_TRUSTED_PROXIES` to exactly your load balancer / ingress ranges. The bundled nginx overwrites `X-Forwarded-For` with the client address; if another proxy sits in front of it, switch nginx to `$proxy_add_x_forwarded_for` and trust both hops.

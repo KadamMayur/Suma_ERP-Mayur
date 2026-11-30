@@ -15,6 +15,7 @@ import type { Me } from '@/types/api';
 const DashboardPage = lazy(() => import('@/modules/dashboard/DashboardPage'));
 const TicketsPage = lazy(() => import('@/modules/tickets/TicketsPage'));
 const TicketDetailPage = lazy(() => import('@/modules/tickets/TicketDetailPage'));
+const TicketLogImportPage = lazy(() => import('@/modules/tickets/TicketLogImportPage'));
 const AttendancePage = lazy(() => import('@/modules/attendance/AttendancePage'));
 const TeamAttendancePage = lazy(() => import('@/modules/attendance/TeamAttendancePage'));
 const ClientsPage = lazy(() => import('@/modules/clients/ClientsPage'));
@@ -96,6 +97,7 @@ export function AppRoutes() {
           <Route path="dashboard" element={<Guard allow={has('DASHBOARD_VIEW')}><DashboardPage /></Guard>} />
           <Route path="tickets" element={<Guard allow={has('TICKET_READ')}><TicketsPage /></Guard>} />
           <Route path="tickets/:id" element={<Guard allow={has('TICKET_READ')}><TicketDetailPage /></Guard>} />
+          <Route path="ticket-log-import" element={<Guard allow={(u) => has('TICKET_CREATE')(u) && has('TICKET_UPDATE')(u)}><TicketLogImportPage /></Guard>} />
           <Route path="attendance" element={<Guard allow={has('ATTENDANCE_SELF')}><AttendancePage /></Guard>} />
           <Route path="attendance/team" element={<Guard allow={(u) => has('ATTENDANCE_TEAM_VIEW', 'ATTENDANCE_ORG_VIEW')(u) || u.projectLead}><TeamAttendancePage /></Guard>} />
           <Route path="clients" element={<Guard allow={has('CLIENT_READ')}><ClientsPage /></Guard>} />

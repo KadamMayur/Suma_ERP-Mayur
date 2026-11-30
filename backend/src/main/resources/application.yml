@@ -19,6 +19,9 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    url: ${SUMA_DB_MIGRATION_URL:${SUMA_DB_URL:jdbc:postgresql://localhost:5432/suma}}
+    user: ${SUMA_DB_USER:suma}
+    password: ${SUMA_DB_PASSWORD:suma}
   jackson:
     time-zone: UTC
     serialization:
