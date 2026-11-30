@@ -2,7 +2,7 @@ spring:
   application:
     name: suma-tracking-tool
   datasource:
-    url: ${SUMA_DB_URL:jdbc:postgresql://localhost:5432/suma}
+    url: ${SUMA_DB_URL:jdbc:postgresql://localhost:5433/suma}
     username: ${SUMA_DB_USER:suma}
     password: ${SUMA_DB_PASSWORD:suma}
     hikari:
