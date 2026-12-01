@@ -59,6 +59,13 @@ public class UserController {
         return service.update(id, r);
     }
 
+    @DeleteMapping("/users/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('USER_WRITE')")
+    public void delete(@PathVariable UUID id) {
+        service.delete(id);
+    }
+
     @PostMapping("/users/{id}/reset-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('USER_WRITE')")

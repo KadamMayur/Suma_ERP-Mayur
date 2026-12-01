@@ -38,6 +38,7 @@ Base path: `/api/v1`. Interactive documentation: `/swagger-ui.html` (OpenAPI JSO
 | POST | `/api/v1/clients` | `CLIENT_WRITE` |  |
 | GET | `/api/v1/clients/{id}` | `CLIENT_READ` |  |
 | PUT | `/api/v1/clients/{id}` | `CLIENT_WRITE` |  |
+| DELETE | `/api/v1/clients/{id}` | `CLIENT_WRITE` | Permanently deletes the client, its projects, tickets, ticket attachments/history, and project-linked attendance data |
 | PATCH | `/api/v1/clients/{id}/status` | `CLIENT_WRITE` |  |
 
 ## Projects
@@ -48,6 +49,7 @@ Base path: `/api/v1`. Interactive documentation: `/swagger-ui.html` (OpenAPI JSO
 | POST | `/api/v1/projects` | `PROJECT_WRITE` |  |
 | GET | `/api/v1/projects/{id}` | `PROJECT_READ` |  |
 | PUT | `/api/v1/projects/{id}` | `PROJECT_WRITE` |  |
+| DELETE | `/api/v1/projects/{id}` | `PROJECT_WRITE` | Permanently deletes the project, its tickets, ticket attachments/history, and project-linked attendance data |
 | GET | `/api/v1/projects/{id}/categories` | `PROJECT_READ` |  |
 | POST | `/api/v1/projects/{id}/categories` | `PROJECT_WRITE` |  |
 | DELETE | `/api/v1/projects/{id}/categories/{categoryId}` | `PROJECT_WRITE` |  |
@@ -76,6 +78,7 @@ Budget files require `item`, `quantity`, and `unit_cost` columns; `category` is 
 | GET | `/api/v1/users/workload` | `USER_READ` |  |
 | GET | `/api/v1/users/{id}` | `USER_READ` |  |
 | PUT | `/api/v1/users/{id}` | `USER_WRITE` |  |
+| DELETE | `/api/v1/users/{id}` | administrator with `USER_WRITE` | Permanently deletes the employee and linked attendance/session records; ticket records remain with employee references cleared. The current user and last active administrator cannot be deleted. |
 | POST | `/api/v1/users/{id}/reset-password` | `USER_WRITE` |  |
 | POST | `/api/v1/users/{id}/unlock` | `USER_WRITE` |  |
 | GET | `/api/v1/account-requests` | administrator with `USER_WRITE` | List pending public account requests |

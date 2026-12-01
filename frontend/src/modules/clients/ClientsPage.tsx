@@ -29,7 +29,31 @@ export default function ClientsPage() {
   const [status, setStatus] = useUrlState('status');
   const { data, error, loading, reload } = useApi<Page<Client>>('/clients', { q: q || undefined, status: status || undefined, page, size: 20 });
   const [editing, setEditing] = useState<Client | null | undefined>(undefined);
+  const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [layout, setLayout] = useState<'cards' | 'table'>('cards');
+  const deactivate = async (client: Client) => {
+    if (!window.confirm(`Deactivate ${client.name}? Its projects and history will remain.`)) return;
+    setDeactivatingId(client.id);
+    try {
+      await api.patch(`/clients/${client.id}/status`, { status: 'INACTIVE' });
+      toast.success(`${client.name} deactivated`);
+      invalidateLookups();
+      reload();
+    } catch (e) { toast.error(errorMessage(e)); }
+    finally { setDeactivatingId(null); }
+  };
+  const deleteClient = async (client: Client) => {
+    if (!window.confirm(`Permanently delete ${client.name}, its projects, tickets, and related attendance/history? This cannot be undone.`)) return;
+    setDeletingId(client.id);
+    try {
+      await api.delete(`/clients/${client.id}`);
+      toast.success(`${client.name} deleted`);
+      invalidateLookups();
+      reload();
+    } catch (e) { toast.error(errorMessage(e)); }
+    finally { setDeletingId(null); }
+  };
   return (
     <>
       <PageHeader title="Clients" description="Organisations you support, their contacts, account managers and projects."
@@ -58,7 +82,11 @@ export default function ClientsPage() {
                   </div>
                   <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/60 pt-3 text-sm">
                     <span className="flex min-w-0 items-center gap-2">{c.accountManagerName ? <><Avatar name={c.accountManagerName} className="h-7 w-7 text-[9px]" /><span className="truncate">{c.accountManagerName}</span></> : <span className="text-muted-foreground">No account manager</span>}</span>
-                    <Can permission="CLIENT_WRITE"><Button variant="ghost" size="sm" onClick={() => setEditing(c)}>Edit</Button></Can>
+                    <Can permission="CLIENT_WRITE">
+                      <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>Edit</Button>
+                      {c.status === 'ACTIVE' && <Button variant="ghost" size="sm" loading={deactivatingId === c.id} onClick={() => deactivate(c)}>Deactivate</Button>}
+                      <Button variant="destructive" size="sm" loading={deletingId === c.id} onClick={() => deleteClient(c)}><Trash2 /> Delete</Button>
+                    </Can>
                   </div>
                   {primary && <p className="mt-2 truncate text-xs text-muted-foreground">Contact: {primary.name}{primary.email ? ` · ${primary.email}` : ''}</p>}
                 </GridCard>
@@ -79,7 +107,11 @@ export default function ClientsPage() {
                   <TD className="num text-right"><Link className="text-primary hover:underline" to={`/projects?clientId=${c.id}`}>{c.projectCount}</Link></TD>
                   <TD className="num text-right">{c.openTickets} / {c.totalTickets}</TD>
                   <TD><Badge tone={c.status === 'ACTIVE' ? 'green' : 'neutral'}>{c.status === 'ACTIVE' ? 'Active' : 'Inactive'}</Badge></TD>
-                  <TD className="text-right"><Can permission="CLIENT_WRITE"><Button variant="ghost" size="sm" onClick={() => setEditing(c)}>Edit</Button></Can></TD>
+                  <TD className="text-right"><Can permission="CLIENT_WRITE"><div className="flex justify-end gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>Edit</Button>
+                    {c.status === 'ACTIVE' && <Button variant="ghost" size="sm" loading={deactivatingId === c.id} onClick={() => deactivate(c)}>Deactivate</Button>}
+                    <Button variant="destructive" size="sm" loading={deletingId === c.id} onClick={() => deleteClient(c)}><Trash2 /> Delete</Button>
+                  </div></Can></TD>
                 </TR>
               ))}
             </TBody>

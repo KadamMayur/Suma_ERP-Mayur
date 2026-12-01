@@ -2,6 +2,7 @@ package com.suma.client;
 
 import com.suma.audit.AuditService;
 import com.suma.common.ApiException;
+import com.suma.common.LinkedDataDeletionService;
 import com.suma.common.PageResponse;
 import com.suma.security.AccessScopeService;
 import com.suma.security.CurrentUser;
@@ -24,15 +25,18 @@ public class ClientService {
     private final AccessScopeService scope;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
+    private final LinkedDataDeletionService linkedDataDeletion;
 
     public ClientService(ClientRepository clients, ClientContactRepository contacts, UserRepository users,
-                         AccessScopeService scope, AuditService audit, JdbcTemplate jdbc) {
+                         AccessScopeService scope, AuditService audit, JdbcTemplate jdbc,
+                         LinkedDataDeletionService linkedDataDeletion) {
         this.clients = clients;
         this.contacts = contacts;
         this.users = users;
         this.scope = scope;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.linkedDataDeletion = linkedDataDeletion;
     }
 
     @Transactional(readOnly = true)
@@ -79,6 +83,22 @@ public class ClientService {
         Client c = load(id);
         c.setStatus(status);
         audit.log("CLIENT_STATUS_CHANGED", "Client", id, status);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        Client c = load(id);
+        List<UUID> projectIds = jdbc.queryForList("select id from projects where client_id = ?", UUID.class, id);
+        int deletedTickets = 0;
+        for (UUID projectId : projectIds) {
+            deletedTickets += linkedDataDeletion.deleteProjectLinkedData(projectId);
+            jdbc.update("delete from projects where id = ?", projectId);
+            audit.log("PROJECT_DELETED", "Project", projectId, "Deleted with client " + c.getCode());
+        }
+        deletedTickets += linkedDataDeletion.deleteTicketsForClient(id);
+        String code = c.getCode();
+        clients.delete(c);
+        audit.log("CLIENT_DELETED", "Client", id, code + " projects=" + projectIds.size() + " tickets=" + deletedTickets);
     }
 
     private Client load(UUID id) {

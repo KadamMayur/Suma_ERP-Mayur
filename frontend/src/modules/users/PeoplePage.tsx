@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Clock, KeyRound, Plus, Unlock, UsersRound } from 'lucide-react';
+import { Clock, KeyRound, Plus, Trash2, Unlock, UsersRound } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CardGrid, FilterBar, GridCard, IconTile, SearchField, SegmentedControl, gridItem, gridParent } from '@/components/layout';
 import { AvatarStack } from '@/components/viz';
@@ -134,6 +134,7 @@ function AccountRequests() {
 }
 
 function Employees() {
+  const { user: currentUser } = useAuth();
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
   const [page, setPage] = useState(0);
@@ -141,12 +142,40 @@ function Employees() {
   const [editing, setEditing] = useState<UserRow | null | undefined>(undefined);
   const [reset, setReset] = useState<UserRow | null>(null);
   const [pw, setPw] = useState('');
+  const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [layout, setLayout] = useState<'cards' | 'table'>('cards');
   const doReset = async () => {
     try { await api.post(`/users/${reset!.id}/reset-password`, { newPassword: pw }); toast.success('Password reset'); setReset(null); setPw(''); } catch (e) { toast.error(errorMessage(e)); }
   };
   const unlock = async (u: UserRow) => {
     try { await api.post(`/users/${u.id}/unlock`); toast.success(`${u.fullName} unlocked`); reload(); } catch (e) { toast.error(errorMessage(e)); }
+  };
+  const deactivate = async (u: UserRow) => {
+    if (!window.confirm(`Deactivate ${u.fullName}? They will lose access, but their history will remain.`)) return;
+    setDeactivatingId(u.id);
+    try {
+      await api.put(`/users/${u.id}`, {
+        employeeCode: u.employeeCode, username: u.username, email: u.email, fullName: u.fullName,
+        phone: u.phone, jobTitle: u.jobTitle, role: u.role, shiftId: u.shiftId, weeklyOffs: u.weeklyOffs,
+        timezone: u.timezone, maxOpenTickets: u.maxOpenTickets, status: 'INACTIVE',
+      });
+      toast.success(`${u.fullName} deactivated`);
+      invalidateLookups();
+      reload();
+    } catch (e) { toast.error(errorMessage(e)); }
+    finally { setDeactivatingId(null); }
+  };
+  const deleteEmployee = async (u: UserRow) => {
+    if (!window.confirm(`Permanently delete ${u.fullName}? Their linked attendance and session records will be removed. Ticket history will remain with user references cleared. This cannot be undone.`)) return;
+    setDeletingId(u.id);
+    try {
+      await api.delete(`/users/${u.id}`);
+      toast.success(`${u.fullName} deleted`);
+      invalidateLookups();
+      reload();
+    } catch (e) { toast.error(errorMessage(e)); }
+    finally { setDeletingId(null); }
   };
   return (
     <>
@@ -174,6 +203,8 @@ function Employees() {
                   <Button variant="ghost" size="sm" onClick={() => setEditing(u)}>Edit</Button>
                   <Button variant="ghost" size="icon" aria-label={`Reset password for ${u.fullName}`} onClick={() => setReset(u)}><KeyRound /></Button>
                   {u.status === 'LOCKED' && <Button variant="ghost" size="icon" aria-label={`Unlock ${u.fullName}`} onClick={() => unlock(u)}><Unlock /></Button>}
+                  {u.status === 'ACTIVE' && u.id !== currentUser?.id && <Button variant="ghost" size="sm" loading={deactivatingId === u.id} onClick={() => deactivate(u)}>Deactivate</Button>}
+                  {currentUser?.role === 'ADMIN' && u.id !== currentUser.id && <Button variant="destructive" size="sm" loading={deletingId === u.id} onClick={() => deleteEmployee(u)}><Trash2 /> Delete</Button>}
                     </Can></div>
               </GridCard>
             ))}
@@ -198,6 +229,8 @@ function Employees() {
                       <Button variant="ghost" size="sm" onClick={() => setEditing(u)}>Edit</Button>
                       <Button variant="ghost" size="icon" aria-label={`Reset password for ${u.fullName}`} onClick={() => setReset(u)}><KeyRound /></Button>
                       {u.status === 'LOCKED' && <Button variant="ghost" size="icon" aria-label={`Unlock ${u.fullName}`} onClick={() => unlock(u)}><Unlock /></Button>}
+                      {u.status === 'ACTIVE' && u.id !== currentUser?.id && <Button variant="ghost" size="sm" loading={deactivatingId === u.id} onClick={() => deactivate(u)}>Deactivate</Button>}
+                      {currentUser?.role === 'ADMIN' && u.id !== currentUser.id && <Button variant="destructive" size="sm" loading={deletingId === u.id} onClick={() => deleteEmployee(u)}><Trash2 /> Delete</Button>}
                     </Can>
                   </TD>
                 </TR>

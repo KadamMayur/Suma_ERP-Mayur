@@ -3,6 +3,7 @@ package com.suma.project;
 import com.suma.audit.AuditService;
 import com.suma.client.ClientRepository;
 import com.suma.common.ApiException;
+import com.suma.common.LinkedDataDeletionService;
 import com.suma.common.PageResponse;
 import com.suma.security.AccessScopeService;
 import com.suma.security.CurrentUser;
@@ -27,9 +28,11 @@ public class ProjectService {
     private final AccessScopeService scope;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
+    private final LinkedDataDeletionService linkedDataDeletion;
 
     public ProjectService(ProjectRepository projects, ProjectMemberRepository members, TicketCategoryRepository categories,
-                          ClientRepository clients, UserRepository users, AccessScopeService scope, AuditService audit, JdbcTemplate jdbc) {
+                          ClientRepository clients, UserRepository users, AccessScopeService scope, AuditService audit, JdbcTemplate jdbc,
+                          LinkedDataDeletionService linkedDataDeletion) {
         this.projects = projects;
         this.members = members;
         this.categories = categories;
@@ -38,6 +41,7 @@ public class ProjectService {
         this.scope = scope;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.linkedDataDeletion = linkedDataDeletion;
     }
 
     @Transactional(readOnly = true)
@@ -102,6 +106,15 @@ public class ProjectService {
         Project p = load(id);
         p.setStatus(status);
         audit.log("PROJECT_STATUS_CHANGED", "Project", id, status);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        Project p = load(id);
+        int deletedTickets = linkedDataDeletion.deleteProjectLinkedData(id);
+        String code = p.getCode();
+        projects.delete(p);
+        audit.log("PROJECT_DELETED", "Project", id, code + " tickets=" + deletedTickets);
     }
 
     @Transactional

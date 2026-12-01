@@ -1,7 +1,7 @@
 import { ArrowLeft, CheckCircle2, CircleAlert, FolderKanban, Pencil, Plus, Trash2 } from 'lucide-react';
 import { HeroBanner, KeyValue } from '@/components/layout';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,12 +23,15 @@ import { ProjectBudget } from './ProjectBudget';
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { can } = useAuth();
   const lk = useLookups();
   const { data: p, error, reload } = useApi<Project>(`/projects/${id}`);
   const cats = useApi<Category[]>(`/projects/${id}/categories`);
   const [edit, setEdit] = useState(false);
   const [addMember, setAddMember] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [member, setMember] = useState({ userId: '', designation: 'MEMBER', allocationPercent: 100 });
   const [cat, setCat] = useState({ name: '', parentId: '', keywords: '' });
   if (error) return <ErrorState message={error} onRetry={reload} />;
@@ -54,6 +57,28 @@ export default function ProjectDetailPage() {
     if (!window.confirm('Remove this person from the project?')) return;
     try { await api.delete(`/projects/${id}/members/${userId}`); reload(); } catch (e) { toast.error(errorMessage(e)); }
   };
+  const deactivateProject = async () => {
+    if (!window.confirm(`Deactivate ${p.name}? Its tickets and history will remain.`)) return;
+    setDeactivating(true);
+    try {
+      await api.patch(`/projects/${id}/status`, { status: 'INACTIVE' });
+      toast.success(`${p.name} deactivated`);
+      invalidateLookups();
+      reload();
+    } catch (e) { toast.error(errorMessage(e)); }
+    finally { setDeactivating(false); }
+  };
+  const deleteProject = async () => {
+    if (!window.confirm(`Permanently delete ${p.name}, its tickets, attachments, and related attendance/history? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/projects/${id}`);
+      toast.success(`${p.name} deleted`);
+      invalidateLookups();
+      navigate('/projects');
+    } catch (e) { toast.error(errorMessage(e)); }
+    finally { setDeleting(false); }
+  };
   const addCategory = async () => {
     try {
       await api.post(`/projects/${id}/categories`, { name: cat.name, parentId: cat.parentId || undefined, keywords: cat.keywords || undefined });
@@ -67,7 +92,11 @@ export default function ProjectDetailPage() {
       <Link to="/projects" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /> Projects</Link>
       <HeroBanner icon={FolderKanban} title={p.name} subtitle={`${p.code} · ${p.clientName} · ${p.supportHours ?? 'support hours not set'} · ${p.timezone}`}
         metrics={[{ label: 'People', value: p.memberCount }, { label: 'Open tickets', value: p.openTickets }, { label: 'All tickets', value: p.totalTickets }, { label: 'Categories', value: (cats.data ?? []).length }]}
-        action={<Can permission="PROJECT_WRITE"><Button variant="outline" className="bg-white/15 text-white shadow-none hover:bg-white/25" onClick={() => setEdit(true)}><Pencil /> Edit project</Button></Can>} />
+        action={<Can permission="PROJECT_WRITE"><div className="flex items-center gap-2">
+          <Button variant="outline" className="bg-white/15 text-white shadow-none hover:bg-white/25" onClick={() => setEdit(true)}><Pencil /> Edit project</Button>
+          {p.status === 'ACTIVE' && <Button variant="outline" className="bg-white/15 text-white shadow-none hover:bg-white/25" loading={deactivating} onClick={deactivateProject}>Deactivate</Button>}
+          <Button variant="destructive" size="sm" loading={deleting} onClick={deleteProject}><Trash2 /> Delete</Button>
+        </div></Can>} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle>Leadership</CardTitle></CardHeader>

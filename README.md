@@ -6,14 +6,14 @@ in-app inactivity prompts, automated monthly attendance reports to Project Leads
 | Layer | Technology |
 |---|---|
 | Frontend | React 18, Vite, TypeScript, React Router, Tailwind CSS, shadcn/ui-style components (Radix), Motion, Recharts, React Hook Form + Zod, Axios |
-| Backend | Java 21, Spring Boot 3.4, Spring Security, Spring Data JPA / Hibernate, Bean Validation, springdoc OpenAPI, ShedLock |
+| Backend | Java 25, Spring Boot 3.4, Spring Security, Spring Data JPA / Hibernate, Bean Validation, springdoc OpenAPI, ShedLock |
 | Database | PostgreSQL 16, Flyway migrations |
 | Tests | JUnit 5, Mockito, Spring Boot Test + MockMvc, GreenMail, Vitest + React Testing Library, Playwright |
 | Delivery | Docker, Docker Compose, GitHub Actions |
 
 ## Quick start (local development)
 
-Prerequisites: Java 21, Maven 3.9, Node 22, PostgreSQL 16.
+Prerequisites: Java 25, Maven 3.9, Node 22, PostgreSQL 16.
 
 ```bash
 # 1. database (local PostgreSQL listens on port 5432; replace postgres if your admin role differs)

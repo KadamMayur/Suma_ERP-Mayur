@@ -51,6 +51,13 @@ public class ProjectController {
         return service.update(id, r);
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('PROJECT_WRITE')")
+    public void delete(@PathVariable UUID id) {
+        service.delete(id);
+    }
+
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('PROJECT_WRITE')")
     public void status(@PathVariable UUID id, @RequestBody Map<String, String> body) {

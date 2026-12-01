@@ -137,6 +137,30 @@ public class UserAdminService {
     }
 
     @Transactional
+    public void delete(UUID id) {
+        User u = users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
+        AuthUser me = CurrentUser.get();
+        if (me == null || !me.isAdmin()) throw ApiException.forbidden("Only administrators can permanently delete employee accounts");
+        requireManageable(u, null);
+        if (Objects.equals(id, CurrentUser.id())) throw ApiException.badRequest("You cannot delete your own account");
+        if ("ADMIN".equals(u.roleCode())) {
+            long activeAdmins = jdbc.queryForObject("""
+                    select count(*) from users u join roles r on r.id = u.role_id
+                    where r.code = 'ADMIN' and u.status = 'ACTIVE'
+                    """, new MapSqlParameterSource(), Long.class);
+            long remainingActiveAdmins = activeAdmins - (u.isActive() ? 1 : 0);
+            if (remainingActiveAdmins < 1) throw ApiException.conflict("At least one active administrator must remain");
+        }
+        jdbc.update("update user_sessions set ended_by = null where ended_by = :id", new MapSqlParameterSource("id", id));
+        jdbc.update("delete from attendance_corrections where corrected_by = :id", new MapSqlParameterSource("id", id));
+        String username = u.getUsername();
+        users.delete(u);
+        users.flush();
+        audit.log("USER_DELETED", "User", id, username);
+        sessionValidator.evictAll();
+    }
+
+    @Transactional
     public void resetPassword(UUID id, String newPassword) {
         User u = users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
         requireManageable(u, null);
