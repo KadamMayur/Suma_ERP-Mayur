@@ -51,6 +51,7 @@ public class AuthService {
     private final List<SessionLifecycleListener> listeners;
     private final AuditService audit;
     private final ProfileService profiles;
+    private final MfaService mfa;
     private final Duration refreshTtl;
     private final Clock clock;
     /** BCrypt hash of a random value; used to equalise timing for unknown usernames. */
@@ -61,7 +62,7 @@ public class AuthService {
                        LoginActivityService loginActivity, LoginRateLimiter rateLimiter, IpRuleService ipRules,
                        SettingsService settings, SessionValidator sessionValidator, SessionTouchService sessionTouch,
                        List<SessionLifecycleListener> listeners, AuditService audit, ProfileService profiles,
-                       SumaProperties props, Clock clock) {
+                       MfaService mfa, SumaProperties props, Clock clock) {
         this.users = users;
         this.sessions = sessions;
         this.refreshTokens = refreshTokens;
@@ -77,6 +78,7 @@ public class AuthService {
         this.listeners = listeners;
         this.audit = audit;
         this.profiles = profiles;
+        this.mfa = mfa;
         this.refreshTtl = Duration.ofHours(props.jwt().refreshTtlHours());
         this.clock = clock;
         this.dummyHash = encoder.encode(UUID.randomUUID().toString());
@@ -112,20 +114,20 @@ public class AuthService {
             throw new ApiException(HttpStatus.LOCKED, "ACCOUNT_LOCKED", "Account temporarily locked after repeated failed logins. Try again later.");
         }
         if (!encoder.matches(req.password(), user.getPasswordHash())) {
-            int failures = user.getFailedLoginCount() + 1;
-            user.setFailedLoginCount(failures);
-            if (failures >= settings.getInt("security.max_failed_logins", 5)) {
-                user.setLockedUntil(now.plus(Duration.ofMinutes(settings.getInt("security.lock_minutes", 15))));
-                user.setFailedLoginCount(0);
-                audit.log("ACCOUNT_TEMP_LOCKED", "User", user.getId(), "Locked after " + failures + " failed logins from " + ci.ip());
-            }
-            users.save(user);
-            loginActivity.recordFailure(username, user.getId(), "INVALID_CREDENTIALS", ci);
-            throw invalidCredentials();
+            throw registerFailedLogin(user, username, now, ci, "INVALID_CREDENTIALS");
         }
         if ("LOCKED".equals(user.getStatus())) {
             loginActivity.recordFailure(username, user.getId(), "ACCOUNT_LOCKED", ci);
             throw new ApiException(HttpStatus.LOCKED, "ACCOUNT_LOCKED", "Account is locked. Contact an administrator.");
+        }
+        if (user.isMfaEnabled()) {
+            if (req.mfaCode() == null || req.mfaCode().isBlank()) {
+                loginActivity.recordFailure(username, user.getId(), "MFA_REQUIRED", ci);
+                throw ApiException.unauthorized("MFA_REQUIRED", "Enter your authenticator or recovery code");
+            }
+            if (!mfa.verifyLoginCode(user, req.mfaCode())) {
+                throw registerFailedLogin(user, username, now, ci, "INVALID_MFA_CODE");
+            }
         }
 
         user.setFailedLoginCount(0);
@@ -256,6 +258,22 @@ public class AuthService {
         t.setExpiresAt(s.getExpiresAt());
         refreshTokens.save(t);
         return raw;
+    }
+
+    private ApiException registerFailedLogin(User user, String username, Instant now, ClientInfo ci, String category) {
+        int failures = user.getFailedLoginCount() + 1;
+        user.setFailedLoginCount(failures);
+        if (failures >= settings.getInt("security.max_failed_logins", 5)) {
+            user.setLockedUntil(now.plus(Duration.ofMinutes(settings.getInt("security.lock_minutes", 15))));
+            user.setFailedLoginCount(0);
+            audit.log("ACCOUNT_TEMP_LOCKED", "User", user.getId(), "Locked after " + failures + " failed logins from " + ci.ip());
+        }
+        users.save(user);
+        loginActivity.recordFailure(username, user.getId(), category, ci);
+        if ("INVALID_MFA_CODE".equals(category)) {
+            return ApiException.unauthorized("INVALID_MFA_CODE", "Authenticator or recovery code is invalid");
+        }
+        return invalidCredentials();
     }
 
     static String hash(String raw) {

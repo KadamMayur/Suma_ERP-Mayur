@@ -6,12 +6,14 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
+import type { AxiosError } from 'axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/label';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { errorMessage } from '@/services/api';
+import type { ApiError } from '@/types/api';
 
 const schema = z.object({
   username: z.string().trim().min(1, 'Enter your username or email'),
@@ -25,6 +27,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [error, setError] = useState<string | null>(null);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   if (ready && user) return <Navigate to="/" replace />;
@@ -32,13 +36,18 @@ export function LoginPage() {
   const onSubmit = async (v: FormValues) => {
     setError(null);
     try {
-      const me = await login(v.username, v.password);
+      const me = await login(v.username, v.password, mfaRequired ? mfaCode.trim() : undefined);
       setTheme(me.themePreference === 'DARK' ? 'DARK' : 'LIGHT');
       const from = (location.state as { from?: string } | null)?.from;
       // only follow a plain in-app path (blocks //host and backslash tricks that browsers treat as external)
       const safe = from && /^\/(?![/\\])[^\\]*$/.test(from) && from !== '/login' ? from : '/';
       navigate(safe, { replace: true });
     } catch (e) {
+      if ((e as AxiosError<ApiError>)?.response?.data?.code === 'MFA_REQUIRED') {
+        setMfaRequired(true);
+        setError(null);
+        return;
+      }
       setError(errorMessage(e, 'Sign-in failed. Try again.'));
     }
   };
@@ -94,8 +103,17 @@ export function LoginPage() {
             <Field label="Password" htmlFor="password" error={errors.password?.message}>
               <Input id="password" type="password" autoComplete="current-password" className="h-11" aria-invalid={!!errors.password} {...register('password')} />
             </Field>
+            {mfaRequired && <Field label="Authenticator code or recovery code" htmlFor="mfa-code">
+              <Input id="mfa-code" value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} autoComplete="one-time-code"
+                autoFocus inputMode="text" maxLength={32} className="h-11" />
+            </Field>}
             {error && <p role="alert" className="rounded-xl bg-breach/10 px-3.5 py-2.5 text-sm font-medium text-breach">{error}</p>}
-            <Button type="submit" className="w-full" size="lg" loading={isSubmitting}><Lock /> Sign in</Button>
+            <Button type="submit" className="w-full" size="lg" loading={isSubmitting} disabled={mfaRequired && !mfaCode.trim()}>
+              <Lock /> {mfaRequired ? 'Verify and sign in' : 'Sign in'}
+            </Button>
+            {mfaRequired && <Button type="button" variant="ghost" className="w-full" onClick={() => { setMfaRequired(false); setMfaCode(''); setError(null); }}>
+              Back
+            </Button>}
           </form>
           <div className="mt-4 flex justify-between text-sm">
             <Link to="/forgot-password" className="font-medium text-primary hover:underline">Forgot password?</Link>

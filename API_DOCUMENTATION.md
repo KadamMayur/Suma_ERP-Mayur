@@ -4,7 +4,7 @@ Base path: `/api/v1`. Interactive documentation: `/swagger-ui.html` (OpenAPI JSO
 
 ## Conventions
 
-- **Authentication:** `POST /api/v1/auth/login` returns a short-lived JWT access token (send as `Authorization: Bearer …`) and sets an HttpOnly, SameSite=Strict refresh cookie `suma_rt` scoped to `/api/v1/auth`. `POST /api/v1/auth/refresh` rotates the refresh token; re-use of an already-rotated token revokes the whole session.
+- **Authentication:** `POST /api/v1/auth/login` returns a short-lived JWT access token (send as `Authorization: Bearer …`) and sets an HttpOnly, SameSite=Strict refresh cookie `suma_rt` scoped to `/api/v1/auth`. For enrolled users, include `mfaCode` (TOTP or one-time recovery code) with the password. `POST /api/v1/auth/refresh` rotates the refresh token; re-use of an already-rotated token revokes the whole session.
 - **Authorization:** every endpoint is checked on the server. The *Access* column shows the required permission (see ROLE_PERMISSION_MATRIX.md). `authenticated` means any signed-in user; results are additionally filtered to the caller's clients/projects/teams (data isolation).
 - **Errors:** JSON `{timestamp, status, code, message, path, correlationId, fieldErrors}`. Every response carries `X-Correlation-Id`.
 - **Times:** ISO-8601 UTC instants; dates `yyyy-MM-dd`; attendance days use the configured reporting timezone.
@@ -16,6 +16,11 @@ Base path: `/api/v1`. Interactive documentation: `/swagger-ui.html` (OpenAPI JSO
 |---|---|---|---|
 | POST | `/api/v1/auth/change-password` | authenticated |  |
 | POST | `/api/v1/auth/login` | public | Authenticate with username/email and password |
+| GET | `/api/v1/auth/mfa/status` | authenticated | Report whether authenticator MFA is enabled or setup is pending |
+| POST | `/api/v1/auth/mfa/setup` | authenticated | Verify the current password and return a TOTP secret and provisioning URI |
+| POST | `/api/v1/auth/mfa/confirm` | authenticated | Verify a TOTP code, enable MFA and return one-time recovery codes |
+| POST | `/api/v1/auth/mfa/recovery-codes` | authenticated | Verify password and TOTP, replace recovery codes |
+| POST | `/api/v1/auth/mfa/disable` | authenticated | Verify password and TOTP, then disable MFA |
 | POST | `/api/v1/auth/logout` | public | End the current session (idempotent). source=BROWSER_UNLOAD for best-effort tab-close beacons. |
 | GET | `/api/v1/auth/me` | authenticated |  |
 | POST | `/api/v1/auth/password-reset-requests` | public | Send a single-use, expiring password reset link when the email belongs to an active account; response does not reveal account existence |

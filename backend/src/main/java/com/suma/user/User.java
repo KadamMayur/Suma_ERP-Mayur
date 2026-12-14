@@ -47,6 +47,12 @@ public class User {
     private Integer maxOpenTickets;
     @Column(name = "failed_login_count", nullable = false)
     private int failedLoginCount;
+    @Column(name = "mfa_enabled", nullable = false)
+    private boolean mfaEnabled;
+    @Column(name = "mfa_secret_encrypted", length = 512)
+    private String mfaSecretEncrypted;
+    @Column(name = "mfa_pending_secret_encrypted", length = 512)
+    private String mfaPendingSecretEncrypted;
     @Column(name = "locked_until")
     private Instant lockedUntil;
     @Column(name = "last_login_at")

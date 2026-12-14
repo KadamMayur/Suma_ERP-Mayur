@@ -11,7 +11,8 @@ import java.util.UUID;
 public final class AuthDtos {
     private AuthDtos() {}
 
-    public record LoginRequest(@NotBlank @Size(max = 200) String username, @NotBlank @Size(max = 200) String password) {}
+    public record LoginRequest(@NotBlank @Size(max = 200) String username, @NotBlank @Size(max = 200) String password,
+                               @Size(max = 32) String mfaCode) {}
 
     public record TokenResponse(String accessToken, long expiresInSeconds, MeResponse user) {}
 
@@ -27,4 +28,12 @@ public final class AuthDtos {
                                         @NotBlank @Size(min = 10, max = 100)
                                         @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$", message = "must contain upper, lower case letters and a digit")
                                         String newPassword) {}
+
+    public record MfaSetupRequest(@NotBlank String currentPassword) {}
+    public record MfaCodeRequest(@NotBlank @Pattern(regexp = "\\d{6}") String code) {}
+    public record MfaVerifyRequest(@NotBlank String currentPassword,
+                                   @NotBlank @Pattern(regexp = "\\d{6}") String code) {}
+    public record MfaStatusResponse(boolean enabled, boolean pendingSetup) {}
+    public record MfaSetupResponse(String secret, String otpauthUri) {}
+    public record RecoveryCodesResponse(List<String> recoveryCodes) {}
 }

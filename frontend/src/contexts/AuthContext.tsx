@@ -5,7 +5,7 @@ import type { Me, TokenResponse } from '@/types/api';
 interface AuthState {
   user: Me | null;
   ready: boolean;
-  login: (username: string, password: string) => Promise<Me>;
+  login: (username: string, password: string, mfaCode?: string) => Promise<Me>;
   logout: () => Promise<void>;
   can: (permission: string) => boolean;
   canAny: (...permissions: string[]) => boolean;
@@ -26,8 +26,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const r = await api.post<TokenResponse>('/auth/login', { username, password });
+  const login = useCallback(async (username: string, password: string, mfaCode?: string) => {
+    const r = await api.post<TokenResponse>('/auth/login', { username, password, mfaCode });
     setAccessToken(r.data.accessToken);
     setUser(r.data.user);
     return r.data.user;
